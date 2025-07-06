@@ -42,7 +42,7 @@ Private Sub Worksheet_Change(ByVal Target As Range)
         ' Unlock and restore formatting for No. of LUs
         With numLUCell
             .Locked = False
-            .Interior.ColorIndex = xlColorIndexNone
+            .Interior.ColorIndex = xlColorIndexNone  ' ✅ Clears the gray background
             .Value = ""
             With .Validation
                 .Delete
