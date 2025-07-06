@@ -4,46 +4,51 @@ Private Sub Worksheet_Change(ByVal Target As Range)
 
     Dim lastRow As Long
     Dim paramName As String
+    Dim row As Long
     Dim maxLUCell As Range, numLUCell As Range
-    Dim i As Long
     Dim maxLUs As Long
+    Dim valCell As Range
 
-    lastRow = ws.Cells(ws.Rows.Count, 3).End(xlUp).Row ' Last used row in column C
+    On Error GoTo Cleanup
+    Application.EnableEvents = False
 
-    ' Step 1: Find relevant rows by parameter name
-    For i = 4 To lastRow
-        paramName = Trim(ws.Cells(i, 3).Value)
+    ' Find rows by parameter names
+    lastRow = ws.Cells(ws.Rows.Count, 3).End(xlUp).Row
+
+    For row = 4 To lastRow
+        paramName = Trim(ws.Cells(row, 3).Value)
 
         Select Case paramName
             Case "Max LUs supported by device"
-                Set maxLUCell = ws.Cells(i, 4)
+                Set maxLUCell = ws.Cells(row, 4)
             Case "No. of LUs to Provision"
-                Set numLUCell = ws.Cells(i, 4)
+                Set numLUCell = ws.Cells(row, 4)
         End Select
-    Next i
+    Next row
 
-    ' If maxLUCell not assigned, exit
-    If maxLUCell Is Nothing Or numLUCell Is Nothing Then Exit Sub
+    ' Exit if cells not found or irrelevant cell changed
+    If maxLUCell Is Nothing Or numLUCell Is Nothing Then GoTo Cleanup
+    If Intersect(Target, maxLUCell, numLUCell) Is Nothing Then GoTo Cleanup
 
-    ' Trigger only if Max LU cell was changed
-    If Intersect(Target, maxLUCell) Is Nothing Then Exit Sub
+    ' Refresh validation only if Max LUs was changed
+    If Intersect(Target, maxLUCell) Is Nothing Then GoTo Cleanup
 
-    ' Validate new Max LUs value
+    ' Validate Max LUs input
     If Not IsNumeric(maxLUCell.Value) Then
-        MsgBox "Max LUs must be a number (8 or 32).", vbExclamation
-        Exit Sub
+        MsgBox "Max LUs must be 8 or 32.", vbExclamation
+        GoTo Cleanup
     End If
 
     maxLUs = CLng(maxLUCell.Value)
     If maxLUs <> 8 And maxLUs <> 32 Then
-        MsgBox "Only 8 or 32 are valid options for Max LUs.", vbExclamation
-        Exit Sub
+        MsgBox "Only 8 or 32 are valid Max LUs.", vbExclamation
+        GoTo Cleanup
     End If
 
-    ' Clear old value
+    ' Clear previous value to avoid mismatch
     numLUCell.Value = ""
 
-    ' Update validation on No. of LUs
+    ' Apply new range validation to "No. of LUs to Provision"
     With numLUCell.Validation
         .Delete
         .Add Type:=xlValidateWholeNumber, AlertStyle:=xlValidAlertStop, _
@@ -53,4 +58,7 @@ Private Sub Worksheet_Change(ByVal Target As Range)
         .ErrorMessage = "Enter a number from 0 to " & maxLUs
         .ShowError = True
     End With
+
+Cleanup:
+    Application.EnableEvents = True
 End Sub
