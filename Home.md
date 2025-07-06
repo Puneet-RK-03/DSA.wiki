@@ -3,6 +3,7 @@ Public Sub CreateConfigDescriptorTable()
     Dim startCell As Range
     Dim tableRange As Range
     Dim lastRow As Long
+    Dim numLUCell As Range
 
     ' Create or use Sheet1
     On Error Resume Next
@@ -21,7 +22,7 @@ Public Sub CreateConfigDescriptorTable()
         .Merge
         .Value = "Configuration descriptor (Header and Device descriptor)"
         .Font.Bold = True
-        .Interior.Color = RGB(198, 239, 206) ' Light green
+        .Interior.Color = RGB(198, 239, 206)
         .HorizontalAlignment = xlCenter
         .VerticalAlignment = xlCenter
     End With
@@ -43,17 +44,13 @@ Public Sub CreateConfigDescriptorTable()
     )
 
     Dim i As Long, rowStart As Long
-    rowStart = 4 ' Data starts from row 4
+    rowStart = 4
 
     For i = 0 To UBound(paramList)
-        ' Sl No.
         ws.Cells(rowStart + i, 2).Value = i + 1
-        ' Parameter Name
         ws.Cells(rowStart + i, 3).Value = paramList(i)(0)
-        ' Note
         If paramList(i)(2) <> "" Then ws.Cells(rowStart + i, 5).Value = paramList(i)(2)
 
-        ' Apply validation only if it's not dynamic (like "range:*")
         Dim rule As String
         rule = paramList(i)(1)
 
@@ -62,7 +59,6 @@ Public Sub CreateConfigDescriptorTable()
                 .Delete
 
                 If Left(rule, 6) = "range:" Then
-                    ' Extract min and max
                     Dim parts() As String
                     parts = Split(Mid(rule, 7), "-")
                     If UBound(parts) = 1 Then
@@ -74,8 +70,8 @@ Public Sub CreateConfigDescriptorTable()
                         .ShowError = True
                     End If
                 Else
-                    .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, Operator:= _
-                        xlBetween, Formula1:=rule
+                    .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, _
+                        Operator:=xlBetween, Formula1:=rule
                     .IgnoreBlank = True
                     .InCellDropdown = True
                     .InputMessage = ""
@@ -84,9 +80,14 @@ Public Sub CreateConfigDescriptorTable()
                 End If
             End With
         End If
+
+        ' Capture No. of LUs cell reference
+        If paramList(i)(0) = "No. of LUs to Provision" Then
+            Set numLUCell = ws.Cells(rowStart + i, 4)
+        End If
     Next i
 
-    ' === Borders ===
+    ' === Format + Protect ===
     lastRow = rowStart + UBound(paramList) - 1
     Set tableRange = ws.Range("B2", ws.Cells(lastRow, 5))
     With tableRange.Borders
@@ -96,4 +97,16 @@ Public Sub CreateConfigDescriptorTable()
     End With
 
     ws.Columns("B:E").AutoFit
+
+    ' === Sheet protection and visual disable ===
+    ws.Unprotect Password:="cfglock"
+    ws.Cells.Locked = True
+    ws.Range("D4:D100").Locked = False
+
+    If Not numLUCell Is Nothing Then
+        numLUCell.Locked = True
+        numLUCell.Interior.Color = RGB(217, 217, 217)
+    End If
+
+    ws.Protect Password:="cfglock", UserInterfaceOnly:=True
 End Sub
