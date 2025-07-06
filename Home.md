@@ -1,8 +1,3 @@
-M
-M
-M
-
-
 Public Sub CreateConfigDescriptorTable()
     Dim ws As Worksheet
     Dim startCell As Range
@@ -19,10 +14,9 @@ Public Sub CreateConfigDescriptorTable()
     On Error GoTo 0
 
     ws.Cells.Clear
-
     Set startCell = ws.Range("B2")
 
-    ' === Header Title Row ===
+    ' === Title Row ===
     With ws.Range(startCell, startCell.Offset(0, 2))
         .Merge
         .Value = "Configuration descriptor (Header and Device descriptor)"
@@ -36,93 +30,63 @@ Public Sub CreateConfigDescriptorTable()
     With startCell.Offset(1, 0).Resize(1, 4)
         .Value = Array("Sl no.", "Parameter Name", "Value", "Note")
         .Font.Bold = True
-        .Interior.Color = RGB(198, 239, 206) ' Light green
+        .Interior.Color = RGB(198, 239, 206)
     End With
 
-    ' === Data Rows ===
+    ' === Parameters List ===
     Dim paramList As Variant
     paramList = Array( _
         Array("Capacity of Device (GB)", "64,128,256,512,1024", ""), _
         Array("Max LUs supported by device", "8,32", "Please enter the max number of LUs supported by your device."), _
-        Array("No. of LUs to Provision", "range:0-$MaxLUs", ""), _
+        Array("No. of LUs to Provision", "range:0-8", ""), _
         Array("UFS spec version", "3.1 or above,Below 3.1", "Enter the UFS spec version followed by your device.") _
     )
 
     Dim i As Long, rowStart As Long
-    rowStart = 4 ' B2 is row 2 → data starts from row 4
-
-    Dim maxLUsValue As Long
-    maxLUsValue = 8 ' default fallback if not yet set
+    rowStart = 4 ' Data starts from row 4
 
     For i = 0 To UBound(paramList)
-        With ws.Cells(rowStart + i, 2)
-            .Value = i + 1 ' Sl. no.
-        End With
-        With ws.Cells(rowStart + i, 3)
-            .Value = paramList(i)(0)
-        End With
+        ' Sl No.
+        ws.Cells(rowStart + i, 2).Value = i + 1
+        ' Parameter Name
+        ws.Cells(rowStart + i, 3).Value = paramList(i)(0)
+        ' Note
+        If paramList(i)(2) <> "" Then ws.Cells(rowStart + i, 5).Value = paramList(i)(2)
 
-        Dim valCell As Range
-        Set valCell = ws.Cells(rowStart + i, 4)
+        ' Apply validation only if it's not dynamic (like "range:*")
+        Dim rule As String
+        rule = paramList(i)(1)
 
-        ' Apply validation
-        Dim rawValidation As String
-        rawValidation = paramList(i)(1)
-
-        If rawValidation <> "" Then
-            With valCell.Validation
+        If rule <> "" Then
+            With ws.Cells(rowStart + i, 4).Validation
                 .Delete
 
-                If LCase(Left(rawValidation, 6)) = "range:" Then
-                    ' Handle range validation
-                    Dim rangeExpr As String
-                    rangeExpr = Mid(rawValidation, 7)
-
-                    ' Handle dynamic placeholder like $MaxLUs
-                    If InStr(rangeExpr, "$MaxLUs") > 0 Then
-                        Dim maxLUCell As Range
-                        Set maxLUCell = ws.Cells(rowStart + 1, 4) ' Row 5, D5
-
-                        If IsNumeric(maxLUCell.Value) Then
-                            maxLUsValue = CLng(maxLUCell.Value)
-                        End If
-
-                        rangeExpr = Replace(rangeExpr, "$MaxLUs", CStr(maxLUsValue))
-                    End If
-
-                    ' Now apply as numeric range
-                    Dim rangeParts() As String
-                    rangeParts = Split(rangeExpr, "-")
-                    If UBound(rangeParts) = 1 Then
+                If Left(rule, 6) = "range:" Then
+                    ' Extract min and max
+                    Dim parts() As String
+                    parts = Split(Mid(rule, 7), "-")
+                    If UBound(parts) = 1 Then
                         .Add Type:=xlValidateWholeNumber, AlertStyle:=xlValidAlertStop, _
-                             Operator:=xlBetween, Formula1:=Trim(rangeParts(0)), Formula2:=Trim(rangeParts(1))
+                            Operator:=xlBetween, Formula1:=Trim(parts(0)), Formula2:=Trim(parts(1))
                         .IgnoreBlank = True
                         .InputMessage = ""
-                        .ErrorMessage = "Enter a number from " & rangeParts(0) & " to " & rangeParts(1)
+                        .ErrorMessage = "Enter a number between " & parts(0) & " and " & parts(1)
+                        .ShowError = True
                     End If
-
                 Else
-                    ' List validation
-                    .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, _
-                         Formula1:=rawValidation
+                    .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, Operator:= _
+                        xlBetween, Formula1:=rule
                     .IgnoreBlank = True
                     .InCellDropdown = True
-                    .InputTitle = ""
+                    .InputMessage = ""
                     .ErrorMessage = "Select a valid option from the list."
+                    .ShowError = True
                 End If
-
-                .ShowInput = True
-                .ShowError = True
             End With
-        End If
-
-        ' Add note if present
-        If paramList(i)(2) <> "" Then
-            ws.Cells(rowStart + i, 5).Value = paramList(i)(2)
         End If
     Next i
 
-    ' === Apply borders to the whole table ===
+    ' === Borders ===
     lastRow = rowStart + UBound(paramList) - 1
     Set tableRange = ws.Range("B2", ws.Cells(lastRow, 5))
     With tableRange.Borders
@@ -133,8 +97,3 @@ Public Sub CreateConfigDescriptorTable()
 
     ws.Columns("B:E").AutoFit
 End Sub
-
-
-
-M
-M
