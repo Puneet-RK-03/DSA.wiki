@@ -1,3 +1,8 @@
+M
+M
+M
+
+
 Public Sub CreateConfigDescriptorTable()
     Dim ws As Worksheet
     Dim startCell As Range
@@ -39,12 +44,15 @@ Public Sub CreateConfigDescriptorTable()
     paramList = Array( _
         Array("Capacity of Device (GB)", "64,128,256,512,1024", ""), _
         Array("Max LUs supported by device", "8,32", "Please enter the max number of LUs supported by your device."), _
-        Array("No. of LUs to Provision", "", ""), _
+        Array("No. of LUs to Provision", "range:0-$MaxLUs", ""), _
         Array("UFS spec version", "3.1 or above,Below 3.1", "Enter the UFS spec version followed by your device.") _
     )
 
     Dim i As Long, rowStart As Long
     rowStart = 4 ' B2 is row 2 → data starts from row 4
+
+    Dim maxLUsValue As Long
+    maxLUsValue = 8 ' default fallback if not yet set
 
     For i = 0 To UBound(paramList)
         With ws.Cells(rowStart + i, 2)
@@ -64,10 +72,27 @@ Public Sub CreateConfigDescriptorTable()
         If rawValidation <> "" Then
             With valCell.Validation
                 .Delete
+
                 If LCase(Left(rawValidation, 6)) = "range:" Then
-                    ' Range validation
+                    ' Handle range validation
+                    Dim rangeExpr As String
+                    rangeExpr = Mid(rawValidation, 7)
+
+                    ' Handle dynamic placeholder like $MaxLUs
+                    If InStr(rangeExpr, "$MaxLUs") > 0 Then
+                        Dim maxLUCell As Range
+                        Set maxLUCell = ws.Cells(rowStart + 1, 4) ' Row 5, D5
+
+                        If IsNumeric(maxLUCell.Value) Then
+                            maxLUsValue = CLng(maxLUCell.Value)
+                        End If
+
+                        rangeExpr = Replace(rangeExpr, "$MaxLUs", CStr(maxLUsValue))
+                    End If
+
+                    ' Now apply as numeric range
                     Dim rangeParts() As String
-                    rangeParts = Split(Mid(rawValidation, 7), "-")
+                    rangeParts = Split(rangeExpr, "-")
                     If UBound(rangeParts) = 1 Then
                         .Add Type:=xlValidateWholeNumber, AlertStyle:=xlValidAlertStop, _
                              Operator:=xlBetween, Formula1:=Trim(rangeParts(0)), Formula2:=Trim(rangeParts(1))
@@ -75,6 +100,7 @@ Public Sub CreateConfigDescriptorTable()
                         .InputMessage = ""
                         .ErrorMessage = "Enter a number from " & rangeParts(0) & " to " & rangeParts(1)
                     End If
+
                 Else
                     ' List validation
                     .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, _
@@ -84,6 +110,7 @@ Public Sub CreateConfigDescriptorTable()
                     .InputTitle = ""
                     .ErrorMessage = "Select a valid option from the list."
                 End If
+
                 .ShowInput = True
                 .ShowError = True
             End With
@@ -94,6 +121,7 @@ Public Sub CreateConfigDescriptorTable()
             ws.Cells(rowStart + i, 5).Value = paramList(i)(2)
         End If
     Next i
+
     ' === Apply borders to the whole table ===
     lastRow = rowStart + UBound(paramList) - 1
     Set tableRange = ws.Range("B2", ws.Cells(lastRow, 5))
@@ -108,5 +136,5 @@ End Sub
 
 
 
-
-https://github.com/Puneet-RK-03/DSA/wiki
+M
+M
