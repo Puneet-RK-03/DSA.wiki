@@ -54,18 +54,36 @@ Public Sub CreateConfigDescriptorTable()
             .Value = paramList(i)(0)
         End With
 
-        ' Apply data validation if values are specified
-        If paramList(i)(1) <> "" Then
-            With ws.Cells(rowStart + i, 4).Validation
+        Dim valCell As Range
+        Set valCell = ws.Cells(rowStart + i, 4)
+
+        ' Apply validation
+        Dim rawValidation As String
+        rawValidation = paramList(i)(1)
+
+        If rawValidation <> "" Then
+            With valCell.Validation
                 .Delete
-                .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, Operator:= _
-                     xlBetween, Formula1:=paramList(i)(1)
-                .IgnoreBlank = True
-                .InCellDropdown = True
-                .InputTitle = ""
-                .ErrorTitle = ""
-                .InputMessage = ""
-                .ErrorMessage = "Select a valid option from the list."
+                If LCase(Left(rawValidation, 6)) = "range:" Then
+                    ' Range validation
+                    Dim rangeParts() As String
+                    rangeParts = Split(Mid(rawValidation, 7), "-")
+                    If UBound(rangeParts) = 1 Then
+                        .Add Type:=xlValidateWholeNumber, AlertStyle:=xlValidAlertStop, _
+                             Operator:=xlBetween, Formula1:=Trim(rangeParts(0)), Formula2:=Trim(rangeParts(1))
+                        .IgnoreBlank = True
+                        .InputMessage = ""
+                        .ErrorMessage = "Enter a number from " & rangeParts(0) & " to " & rangeParts(1)
+                    End If
+                Else
+                    ' List validation
+                    .Add Type:=xlValidateList, AlertStyle:=xlValidAlertStop, _
+                         Formula1:=rawValidation
+                    .IgnoreBlank = True
+                    .InCellDropdown = True
+                    .InputTitle = ""
+                    .ErrorMessage = "Select a valid option from the list."
+                End If
                 .ShowInput = True
                 .ShowError = True
             End With
@@ -76,7 +94,6 @@ Public Sub CreateConfigDescriptorTable()
             ws.Cells(rowStart + i, 5).Value = paramList(i)(2)
         End If
     Next i
-
     ' === Apply borders to the whole table ===
     lastRow = rowStart + UBound(paramList) - 1
     Set tableRange = ws.Range("B2", ws.Cells(lastRow, 5))
